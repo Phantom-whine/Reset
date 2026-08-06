@@ -1,0 +1,1063 @@
+<!DOCTYPE html>
+<html lang="en" class="scroll-smooth">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover, maximum-scale=1.0">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#09090b">
+<title>RESET · Daily Consistency Tracker</title>
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.2/css/all.min.css">
+<script src="https://cdn.tailwindcss.com"></script>
+<script defer src="https://cdn.jsdelivr.net/npm/alpinejs@3.14.1/dist/cdn.min.js"></script>
+<!-- Chart.js for Radar -->
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+<script>
+  tailwind.config = {
+    theme: {
+      extend: {
+        fontFamily: {
+          sans: ['Inter', 'ui-sans-serif', 'system-ui'],
+          display: ['"Space Grotesk"', 'ui-sans-serif', 'system-ui'],
+        },
+        colors: {
+          ink: {
+            950: '#09090b', 900: '#18181b', 850: '#1c1c20', 800: '#27272a',
+            700: '#3f3f46', 600: '#52525b', 500: '#71717a', 400: '#a1a1aa'
+          }
+        },
+        boxShadow: {
+          'lift': '0 1px 0 0 rgba(255,255,255,0.04) inset, 0 8px 24px -12px rgba(0,0,0,0.6)',
+          'glass': '0 8px 32px -8px rgba(0,0,0,0.65), 0 1px 0 0 rgba(255,255,255,0.06) inset'
+        }
+      }
+    }
+  }
+</script>
+
+<style>
+  html, body { background: #09090b; overscroll-behavior-y: none; }
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-thumb { background: #3f3f46; border-radius: 999px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  * { -webkit-tap-highlight-color: transparent; }
+  .safe-b { padding-bottom: env(safe-area-inset-bottom); }
+  .safe-t { padding-top: env(safe-area-inset-top); }
+  [x-cloak] { display: none !important; }
+  .tap { transition: transform .12s ease, opacity .12s ease; }
+  .tap:active { transform: scale(0.96); opacity: .85; }
+  .ring-track { stroke: #27272a; }
+  .ring-fill { transition: stroke-dashoffset .7s cubic-bezier(.4,0,.2,1); }
+  .cal-cell { transition: transform .12s ease; }
+  .cal-cell:active { transform: scale(0.85); }
+  .mood-btn { transition: transform .15s cubic-bezier(.34,1.56,.64,1), background .15s ease, box-shadow .15s ease; }
+  .mood-btn.active { transform: translateY(-3px) scale(1.06); }
+</style>
+</head>
+
+<body class="bg-ink-950 text-zinc-100 font-sans antialiased min-h-screen" x-data="app()" x-init="init()">
+
+<!-- ============ DESKTOP SIDE NAV ============ -->
+<aside class="hidden lg:flex fixed left-0 top-0 h-full w-20 flex-col items-center py-6 border-r border-ink-800 bg-ink-950/80 backdrop-blur z-40">
+  <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center shadow-lift mb-8">
+    <i class="fa-solid fa-arrow-rotate-right text-white text-sm"></i>
+  </div>
+  <nav class="flex flex-col gap-2">
+    <template x-for="item in navItems" :key="item.id">
+      <button @click="navClick(item.id)" class="tap w-11 h-11 rounded-xl flex items-center justify-center"
+        :class="activeTab===item.id ? 'bg-zinc-800 text-orange-400' : 'text-ink-500 hover:text-zinc-200 hover:bg-ink-900'">
+        <i :class="item.icon" class="text-[17px]"></i>
+      </button>
+    </template>
+  </nav>
+  <div class="mt-auto flex flex-col gap-2">
+    <button x-show="data.simDayOffset" x-cloak @click="showProfile=true" class="tap w-11 h-11 rounded-xl flex items-center justify-center text-violet-400 hover:bg-violet-500/10" title="Simulated day active">
+      <i class="fa-solid fa-flask text-[15px]"></i>
+    </button>
+    <button @click="showInsights=true" class="tap w-11 h-11 rounded-xl flex items-center justify-center text-ink-500 hover:text-emerald-400 hover:bg-ink-900">
+      <i class="fa-solid fa-sparkles text-[17px]"></i>
+    </button>
+  </div>
+</aside>
+
+<!-- ============ MOBILE TOP HEADER ============ -->
+<header class="lg:hidden sticky top-0 z-30 safe-t bg-ink-950/90 backdrop-blur border-b border-ink-800/80">
+  <div class="flex items-center justify-between px-4 py-3">
+    <div class="flex items-center gap-2">
+      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center">
+        <i class="fa-solid fa-arrow-rotate-right text-white text-xs"></i>
+      </div>
+      <span class="font-display font-semibold text-[15px] tracking-wide">RESET</span>
+    </div>
+    <div class="flex items-center gap-2">
+      <button x-show="data.simDayOffset" x-cloak @click="showProfile=true" class="tap flex items-center gap-1 bg-violet-500/10 border border-dashed border-violet-500/40 rounded-full pl-2 pr-2.5 py-1">
+        <i class="fa-solid fa-flask text-violet-400 text-[10px]"></i>
+        <span class="text-[10px] font-semibold text-violet-300" x-text="'+'+data.simDayOffset+'d'"></span>
+      </button>
+      <div class="flex items-center gap-1 bg-ink-900 border border-ink-800 rounded-full pl-2 pr-2.5 py-1">
+        <i class="fa-solid fa-fire text-orange-500 text-[11px]"></i>
+        <span class="text-xs font-semibold font-display" x-text="streak()"></span>
+      </div>
+      <div class="flex items-center gap-1 bg-ink-900 border border-ink-800 rounded-full pl-2 pr-2.5 py-1">
+        <i class="fa-solid fa-bolt text-emerald-400 text-[11px]"></i>
+        <span class="text-xs font-semibold font-display" x-text="xp()"></span>
+      </div>
+    </div>
+  </div>
+</header>
+
+<!-- ============ MAIN WRAPPER ============ -->
+<div class="lg:pl-20">
+
+  <!-- Desktop header -->
+  <div class="hidden lg:flex items-center justify-between max-w-6xl mx-auto px-8 pt-8">
+    <div class="flex items-center gap-4">
+      <div class="flex items-center gap-2 bg-ink-900 border border-ink-800 rounded-2xl px-2 py-1.5">
+        <button @click="shiftDate(-1)" class="tap w-7 h-7 rounded-lg hover:bg-ink-800 flex items-center justify-center text-ink-400"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+        <div class="text-center w-16">
+          <div class="text-[10px] uppercase tracking-wider text-ink-500 font-semibold" x-text="monthLabel()"></div>
+          <div class="font-display font-bold text-lg leading-none" x-text="dayLabel()"></div>
+        </div>
+        <button @click="shiftDate(1)" class="tap w-7 h-7 rounded-lg hover:bg-ink-800 flex items-center justify-center text-ink-400"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+      </div>
+      <button x-show="!isToday()" x-cloak @click="goToday()" class="tap text-xs font-medium text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-full px-3 py-1.5">Jump to today</button>
+      <button x-show="data.simDayOffset" x-cloak @click="showProfile=true" class="tap flex items-center gap-1.5 bg-violet-500/10 border border-dashed border-violet-500/40 rounded-full pl-2.5 pr-3 py-1.5">
+        <i class="fa-solid fa-flask text-violet-400 text-[11px]"></i>
+        <span class="text-[11px] font-semibold text-violet-300" x-text="'Simulated +'+data.simDayOffset+'d'"></span>
+      </button>
+    </div>
+    <div class="flex items-center gap-3">
+      <div class="flex items-center gap-2 bg-ink-900 border border-ink-800 rounded-full pl-3 pr-4 py-2">
+        <i class="fa-solid fa-fire text-orange-500 text-sm"></i>
+        <span class="text-sm font-semibold font-display" x-text="streak()"></span>
+        <span class="text-[11px] text-ink-500">day streak</span>
+      </div>
+      <div class="flex items-center gap-2 bg-ink-900 border border-ink-800 rounded-full pl-3 pr-4 py-2">
+        <i class="fa-solid fa-bolt text-emerald-400 text-sm"></i>
+        <span class="text-sm font-semibold font-display" x-text="xp()"></span>
+        <span class="text-[11px] text-ink-500">xp</span>
+      </div>
+      <button @click="showInsights=true" class="tap w-10 h-10 rounded-full bg-ink-900 border border-ink-800 flex items-center justify-center text-ink-400 hover:text-emerald-400">
+        <i class="fa-solid fa-sparkles text-sm"></i>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mobile date row -->
+  <div class="lg:hidden flex items-center justify-between px-4 pt-4">
+    <div class="flex items-center gap-2 bg-ink-900 border border-ink-800 rounded-2xl px-1.5 py-1">
+      <button @click="shiftDate(-1)" class="tap w-8 h-8 rounded-lg active:bg-ink-800 flex items-center justify-center text-ink-400"><i class="fa-solid fa-chevron-left text-xs"></i></button>
+      <div class="text-center w-16">
+        <div class="text-[10px] uppercase tracking-wider text-ink-500 font-semibold" x-text="monthLabel()"></div>
+        <div class="font-display font-bold text-base leading-none" x-text="dayLabel()"></div>
+      </div>
+      <button @click="shiftDate(1)" class="tap w-8 h-8 rounded-lg active:bg-ink-800 flex items-center justify-center text-ink-400"><i class="fa-solid fa-chevron-right text-xs"></i></button>
+    </div>
+    <button x-show="!isToday()" x-cloak @click="goToday()" class="tap text-xs font-medium text-orange-400 bg-orange-500/10 border border-orange-500/20 rounded-full px-3 py-2">Today</button>
+  </div>
+
+  <!-- ============ CONTENT GRID ============ -->
+  <main class="max-w-6xl mx-auto px-4 lg:px-8 py-5 lg:py-8 pb-36 lg:pb-16 grid grid-cols-1 lg:grid-cols-[1fr_380px] gap-4 lg:gap-6">
+
+    <!-- LEFT COLUMN -->
+    <div class="space-y-4 lg:space-y-6 min-w-0">
+
+      <!-- Mood -->
+      <section id="section-mood" class="scroll-mt-24 relative overflow-hidden bg-gradient-to-b from-ink-850 to-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <div class="flex items-start justify-between mb-4">
+          <div>
+            <h2 class="font-display font-semibold text-sm text-zinc-100">How are you feeling today?</h2>
+            <p class="text-[11px] text-ink-500 mt-0.5">Your mood is logged alongside your habits</p>
+          </div>
+          <div x-show="currentLog().mood" x-cloak class="text-2xl leading-none" x-text="moodEmoji(currentLog().mood)"></div>
+        </div>
+        <div class="grid grid-cols-5 gap-2">
+          <template x-for="m in moods" :key="m.key">
+            <button @click="setMood(m.key)" class="mood-btn flex flex-col items-center justify-center gap-1.5 py-3.5 rounded-2xl border"
+              :class="currentLog().mood === m.key ? 'active border-transparent' : 'border-ink-800 bg-ink-900/60 hover:border-ink-700'"
+              :style="currentLog().mood === m.key ? `background:${m.color}1f; box-shadow: 0 6px 18px -6px ${m.color}80, 0 0 0 1.5px ${m.color}` : ''">
+              <span class="text-[26px] leading-none" x-text="m.emoji"></span>
+              <span class="text-[9.5px] font-semibold uppercase tracking-wide" :style="currentLog().mood===m.key ? `color:${m.color}` : 'color:#71717a'" x-text="m.key"></span>
+            </button>
+          </template>
+        </div>
+      </section>
+
+      <!-- Tasks -->
+      <section id="section-tasks" class="scroll-mt-24 bg-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display font-semibold text-sm text-zinc-200 flex items-center gap-2">
+            Tasks
+            <span class="text-[11px] font-normal text-ink-500" x-text="`${doneItemsToday()}/${totalItemsToday()}`"></span>
+          </h2>
+          <button @click="showAddTask = !showAddTask" class="tap w-7 h-7 rounded-lg bg-ink-800 flex items-center justify-center text-zinc-300">
+            <i class="fa-solid" :class="showAddTask ? 'fa-xmark' : 'fa-plus'"></i>
+          </button>
+        </div>
+
+        <!-- add task form -->
+        <div x-show="showAddTask" x-cloak x-transition class="mb-3 bg-ink-850/60 border border-ink-800 rounded-2xl p-3 space-y-2.5">
+          <input x-model="newTaskTitle" @keydown.enter="addTask()" type="text" placeholder="Task name, e.g. Workout"
+            class="w-full bg-ink-900 border border-ink-800 rounded-xl px-3 py-2 text-sm placeholder-ink-500 focus:outline-none focus:border-orange-500/60">
+          <input x-model="newTaskDesc" @keydown.enter="addTask()" type="text" placeholder="Details (optional)"
+            class="w-full bg-ink-900 border border-ink-800 rounded-xl px-3 py-2 text-sm placeholder-ink-500 focus:outline-none focus:border-orange-500/60">
+          <input x-model="newTaskDuration" type="text" placeholder="Duration (optional), e.g. 5 min"
+            class="w-full bg-ink-900 border border-ink-800 rounded-xl px-3 py-2 text-sm placeholder-ink-500 focus:outline-none focus:border-orange-500/60">
+          <div>
+            <p class="text-[10px] uppercase tracking-wide text-ink-500 font-semibold mb-1.5">Category</p>
+            <div class="flex flex-wrap gap-1.5">
+              <template x-for="cat in categories" :key="cat.key">
+                <button @click="newTaskCategory = cat.key" type="button" class="tap flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium"
+                  :style="newTaskCategory===cat.key ? `background:${cat.color}22;border-color:${cat.color};color:${cat.color}` : 'border-color:#27272a;color:#71717a'">
+                  <i :class="cat.icon" class="text-[10px]"></i>
+                  <span x-text="cat.label"></span>
+                </button>
+              </template>
+            </div>
+          </div>
+          <button @click="addTask()" class="tap w-full rounded-xl bg-orange-500 hover:bg-orange-400 text-white text-sm font-semibold py-2.5">Add task</button>
+        </div>
+
+        <div class="space-y-3">
+          <template x-for="task in data.tasks" :key="task.id">
+            <div class="rounded-2xl border border-ink-800 bg-ink-850/40 p-4 space-y-4 shadow-lift">
+              <!-- Header -->
+              <div class="flex items-start justify-between gap-4">
+                <div class="min-w-0 flex-1 space-y-1.5">
+                  <div class="flex items-center gap-2 flex-wrap">
+                    <p class="text-base font-semibold leading-tight" :class="isTaskDone(task) ? 'line-through text-ink-500' : 'text-zinc-100'" x-text="task.title"></p>
+                    <span class="flex items-center gap-1 text-[10px] font-medium rounded-full px-2 py-0.5" :style="`background:${getCategory(task.category).color}1f;color:${getCategory(task.category).color}`">
+                      <i :class="getCategory(task.category).icon" class="text-[8px]"></i>
+                      <span x-text="getCategory(task.category).label"></span>
+                    </span>
+                    <span x-show="task.duration" class="flex items-center gap-1 text-[11px] text-ink-400 bg-ink-900 border border-ink-800 rounded-full px-2 py-0.5">
+                      <i class="fa-regular fa-clock text-[10px]"></i><span x-text="task.duration"></span>
+                    </span>
+                  </div>
+                  <p x-show="task.desc" x-text="task.desc" class="text-sm text-ink-400 leading-snug"></p>
+                </div>
+                
+                <!-- Action Buttons -->
+                <div class="flex flex-col gap-1.5 shrink-0">
+                  <button @click="toggleTaskDone(task)" class="tap text-[11px] font-semibold rounded-lg px-4 py-1.5 transition-colors"
+                    :class="isTaskCompleted(task) ? 'bg-emerald-500 text-white shadow-lg shadow-emerald-500/20' : 'bg-emerald-500/10 text-emerald-400 hover:bg-emerald-500/20 border border-emerald-500/30'">
+                    Done
+                  </button>
+                  <button @click="toggleTaskSkipped(task)" class="tap text-[11px] font-semibold rounded-lg px-4 py-1.5 transition-colors"
+                    :class="isTaskSkipped(task) ? 'bg-ink-600 text-white shadow-lg shadow-ink-600/20' : 'bg-ink-800 text-ink-400 hover:bg-ink-700 border border-ink-700'">
+                    Skip
+                  </button>
+                </div>
+              </div>
+
+              <!-- Subtasks Area -->
+              <div x-show="task.subtasks && task.subtasks.length" class="space-y-3 pt-2 border-t border-ink-800/60">
+                <!-- Progress Bar -->
+                <div>
+                  <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-medium text-ink-400">Subtasks</span>
+                    <span class="text-[11px] font-bold text-zinc-200" x-text="`${subtaskProgress(task).done}/${subtaskProgress(task).total}`"></span>
+                  </div>
+                  <div class="w-full h-1.5 bg-ink-800 rounded-full overflow-hidden">
+                    <div class="h-full bg-gradient-to-r from-orange-500 to-emerald-500 rounded-full transition-all duration-500" :style="`width: ${subtaskProgress(task).pct}%`"></div>
+                  </div>
+                </div>
+
+                <!-- Subtask List -->
+                <div x-show="task.expanded !== false" x-cloak class="grid grid-cols-1 gap-2">
+                  <template x-for="sub in task.subtasks" :key="sub.id">
+                    <div class="flex items-center justify-between bg-ink-900/80 border border-ink-800 rounded-xl px-3 py-2.5 group/sub">
+                      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+                        <button @click="toggleSubtask(sub.id)" class="tap w-5 h-5 shrink-0 rounded-md border-2 flex items-center justify-center"
+                          :class="isSubtaskDone(sub.id) ? 'bg-emerald-500 border-emerald-500' : 'border-ink-700'">
+                          <i x-show="isSubtaskDone(sub.id)" class="fa-solid fa-check text-[9px] text-white"></i>
+                        </button>
+                        <span class="text-sm flex-1 truncate" :class="isSubtaskDone(sub.id) ? 'line-through text-ink-500' : 'text-zinc-200'" x-text="sub.title"></span>
+                      </div>
+                      <button @click="deleteSubtask(task, sub.id)" class="tap w-6 h-6 rounded-lg flex items-center justify-center text-ink-600 hover:text-red-400 opacity-0 group-hover/sub:opacity-100 transition-opacity ml-2">
+                        <i class="fa-solid fa-trash-can text-[11px]"></i>
+                      </button>
+                    </div>
+                  </template>
+                </div>
+              </div>
+              
+              <!-- Footer: Add Subtask / Expand / Delete -->
+              <div class="flex items-center justify-between pt-2 border-t border-ink-800/40">
+                 <div class="flex items-center gap-3">
+                    <!-- Add Subtask Button -->
+                    <button x-show="addingSubtaskFor !== task.id" @click="startAddSubtask(task.id)" class="tap flex items-center gap-1.5 text-[11px] font-medium text-ink-500 hover:text-orange-400">
+                      <i class="fa-solid fa-plus text-[9px]"></i> Subtask
+                    </button>
+                    
+                    <!-- Inline Add Input -->
+                    <div x-show="addingSubtaskFor === task.id" x-cloak class="flex items-center gap-1.5">
+                      <input x-model="newSubtaskTitle" @keydown.enter="confirmAddSubtask(task)" @keydown.escape="addingSubtaskFor=null" type="text" placeholder="Name..." autofocus
+                        class="w-24 bg-ink-900 border border-ink-800 rounded-lg px-2 py-1 text-xs placeholder-ink-500 focus:outline-none focus:border-orange-500/60">
+                      <button @click="confirmAddSubtask(task)" class="tap w-6 h-6 rounded bg-orange-500 flex items-center justify-center text-white"><i class="fa-solid fa-check text-[9px]"></i></button>
+                      <button @click="addingSubtaskFor=null" class="tap w-6 h-6 rounded bg-ink-800 flex items-center justify-center text-ink-400"><i class="fa-solid fa-xmark text-[9px]"></i></button>
+                    </div>
+
+                    <!-- Toggle Expand -->
+                    <button x-show="task.subtasks && task.subtasks.length" @click="toggleExpand(task)" class="tap flex items-center gap-1.5 text-[11px] font-medium text-ink-500 hover:text-zinc-300">
+                      <i class="fa-solid fa-chevron-down text-[9px] transition-transform" :class="task.expanded===false && '-rotate-90'"></i>
+                      <span x-text="task.expanded===false ? 'Show' : 'Hide'"></span>
+                    </button>
+                 </div>
+                 
+                 <button @click="deleteTask(task.id)" class="tap flex items-center gap-1.5 text-[11px] font-medium text-ink-600 hover:text-red-400">
+                   <i class="fa-solid fa-trash-can text-[10px]"></i> Delete
+                 </button>
+              </div>
+            </div>
+          </template>
+
+          <div x-show="data.tasks.length===0" x-cloak class="text-center py-8 text-ink-500 text-sm">
+            <i class="fa-regular fa-circle-check text-2xl mb-2 block"></i>
+            No tasks yet — add your first one above.
+          </div>
+        </div>
+      </section>
+
+      <!-- Notes -->
+      <section id="section-notes" class="scroll-mt-24 bg-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <div class="flex items-center justify-between mb-3">
+          <h2 class="font-display font-semibold text-sm text-zinc-200">Notes</h2>
+          <span class="text-[11px] text-ink-500" x-text="`${(currentLog().notes||'').length} chars`"></span>
+        </div>
+        <textarea :value="currentLog().notes" @input="setNotes($event.target.value)" rows="4" placeholder="Write something about your day..."
+          class="w-full resize-none bg-ink-850/40 border border-ink-800 rounded-2xl px-3.5 py-3 text-sm text-zinc-200 placeholder-ink-500 focus:outline-none focus:border-orange-500/50 leading-relaxed"></textarea>
+      </section>
+
+    </div>
+
+    <!-- RIGHT COLUMN -->
+    <div class="space-y-4 lg:space-y-6 min-w-0">
+
+      <!-- Stats -->
+      <section id="section-stats" class="scroll-mt-24 bg-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <div class="flex items-center justify-between mb-2">
+          <h2 class="font-display font-semibold text-sm text-zinc-200">Stats</h2>
+          <button @click="showMoreStats = !showMoreStats" class="tap text-ink-500 hover:text-zinc-300 w-7 h-7 flex items-center justify-center">
+            <i class="fa-solid fa-ellipsis"></i>
+          </button>
+        </div>
+        <p class="text-xs text-ink-500 mb-4">Consistency Score</p>
+        <div class="flex items-center justify-center py-2">
+          <div class="relative w-40 h-40">
+            <svg viewBox="0 0 120 120" class="w-full h-full -rotate-90">
+              <circle cx="60" cy="60" r="52" fill="none" stroke-width="10" class="ring-track"/>
+              <circle cx="60" cy="60" r="52" fill="none" stroke-width="10" stroke-linecap="round"
+                class="ring-fill" stroke="url(#ringGrad)"
+                :stroke-dasharray="326.7"
+                :stroke-dashoffset="326.7 - (326.7 * consistencyScore()/100)"/>
+              <defs>
+                <linearGradient id="ringGrad" x1="0%" y1="0%" x2="100%" y2="100%">
+                  <stop offset="0%" stop-color="#f97316"/>
+                  <stop offset="100%" stop-color="#10b981"/>
+                </linearGradient>
+              </defs>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center">
+              <span class="font-display font-bold text-3xl" x-text="consistencyScore() + '%'"></span>
+              <span class="text-[10px] text-ink-500 mt-0.5">in the past 14 days</span>
+            </div>
+          </div>
+        </div>
+        <button @click="showMoreStats = !showMoreStats" class="tap w-full text-center text-xs font-medium text-orange-400 py-2">
+          <span x-text="showMoreStats ? 'Hide details' : 'More stats'"></span> <i class="fa-solid fa-chevron-down text-[9px] ml-1" :class="showMoreStats && 'rotate-180'"></i>
+        </button>
+        <div x-show="showMoreStats" x-cloak x-transition class="grid grid-cols-2 gap-2 pt-1">
+          <div class="bg-ink-850/50 border border-ink-800 rounded-xl py-2.5 text-center">
+            <div class="font-display font-bold text-base text-orange-400" x-text="bestStreak()"></div>
+            <div class="text-[10px] text-ink-500 mt-0.5">Best streak</div>
+          </div>
+          <div class="bg-ink-850/50 border border-ink-800 rounded-xl py-2.5 text-center">
+            <div class="font-display font-bold text-base text-emerald-400" x-text="totalCompleted()"></div>
+            <div class="text-[10px] text-ink-500 mt-0.5">Tasks done</div>
+          </div>
+          <div class="bg-ink-850/50 border border-ink-800 rounded-xl py-2.5 text-center">
+            <div class="font-display font-bold text-base text-zinc-200" x-text="daysTracked()"></div>
+            <div class="text-[10px] text-ink-500 mt-0.5">Days logged</div>
+          </div>
+          <div class="bg-ink-850/50 border border-red-500/20 rounded-xl py-2.5 text-center">
+            <div class="font-display font-bold text-base text-red-400" x-text="'-'+totalPenalty()"></div>
+            <div class="text-[10px] text-ink-500 mt-0.5">XP penalties</div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Category Balance Radar (Chart.js) -->
+      <section class="bg-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <h2 class="font-display font-semibold text-sm text-zinc-200 mb-0.5">Category Balance</h2>
+        <p class="text-[11px] text-ink-500 mb-4">14-day completion rate per category</p>
+        
+        <div class="relative w-full aspect-square max-h-[300px] mx-auto">
+           <canvas id="radarChart"></canvas>
+        </div>
+        
+        <div x-show="!radarHasData()" x-cloak class="text-center text-[11px] text-ink-500 mt-2 absolute inset-0 flex items-center justify-center pointer-events-none">
+           Tag tasks with categories to see data.
+        </div>
+      </section>
+
+      <!-- Content check-in -->
+      <section class="bg-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <h2 class="font-display font-semibold text-sm text-zinc-200 flex items-center gap-2 mb-3">
+          <i class="fa-solid fa-sparkles text-emerald-400 text-xs"></i> How did you find clips today?
+        </h2>
+        <div class="space-y-2">
+          <template x-for="app in contentApps" :key="app.key">
+            <button @click="setContentApp(app.key)" class="tap w-full flex items-center gap-3 rounded-2xl border px-3.5 py-2.5"
+              :class="currentLog().contentApp === app.key ? 'border-orange-500/50 bg-orange-500/10' : 'border-ink-800 bg-ink-850/40 hover:border-ink-700'">
+              <i :class="app.icon" class="text-base w-5 text-center" :style="`color:${app.color}`"></i>
+              <span class="text-sm font-medium text-zinc-200" x-text="app.label"></span>
+              <i x-show="currentLog().contentApp===app.key" class="fa-solid fa-circle-check text-orange-400 ml-auto text-sm"></i>
+            </button>
+          </template>
+        </div>
+      </section>
+
+      <!-- Consistency Calendar -->
+      <section id="section-calendar" class="scroll-mt-24 bg-ink-900 border border-ink-800 rounded-3xl p-4 lg:p-5 shadow-lift">
+        <div class="flex items-center justify-between mb-4">
+          <h2 class="font-display font-semibold text-sm text-zinc-200">Consistency Calendar</h2>
+          <i class="fa-solid fa-chevron-right text-ink-600 text-xs"></i>
+        </div>
+        <div class="grid grid-cols-10 gap-1.5">
+          <template x-for="cell in calendarCells()" :key="cell.date">
+            <div class="cal-cell aspect-square rounded-[5px]" :class="cell.classes" :title="`${cell.date} · ${cell.pct}%`"></div>
+          </template>
+        </div>
+        <div class="flex items-center gap-3 mt-3 text-[10px] text-ink-500">
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-emerald-500 inline-block"></span>Full</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-orange-500/50 inline-block"></span>Partial</span>
+          <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-sm bg-red-500/40 inline-block"></span>Missed</span>
+        </div>
+        <p class="text-xs text-ink-500 mt-3" x-text="`${consistency30()}% in the past 30 days`"></p>
+      </section>
+
+    </div>
+  </main>
+</div>
+
+<!-- ============ MOBILE BOTTOM NAV (floating glass) ============ -->
+<div class="lg:hidden fixed left-3 right-3 z-40" style="bottom: calc(env(safe-area-inset-bottom) + 0.75rem)">
+  <nav class="bg-zinc-900/60 backdrop-blur-2xl border border-white/10 rounded-[20px] shadow-glass">
+    <div class="grid grid-cols-5 items-center px-1 py-2">
+      <template x-for="item in navItems" :key="item.id">
+        <button @click="navClick(item.id)" class="tap flex flex-col items-center justify-center gap-1 py-1 rounded-2xl"
+          :class="activeTab===item.id ? 'text-orange-400' : 'text-ink-400'">
+          <i :class="item.icon" class="text-[17px]"></i>
+          <span class="text-[9px] font-medium" x-text="item.label"></span>
+        </button>
+      </template>
+      <button @click="showInsights=true" class="tap flex flex-col items-center justify-center gap-1 py-1 rounded-2xl text-ink-400">
+        <i class="fa-solid fa-sparkles text-[17px]"></i>
+        <span class="text-[9px] font-medium">Insights</span>
+      </button>
+    </div>
+  </nav>
+</div>
+
+<!-- ============ INSIGHTS MODAL ============ -->
+<div x-show="showInsights" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showInsights=false">
+  <div x-show="showInsights" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-6"
+    x-transition:enter-end="opacity-100 translate-y-0" class="w-full lg:max-w-sm bg-ink-900 border border-ink-800 rounded-t-3xl lg:rounded-3xl p-5 pb-8 lg:pb-5 safe-b">
+    <div class="w-10 h-1 bg-ink-700 rounded-full mx-auto mb-4 lg:hidden"></div>
+    <div class="flex items-center gap-2 mb-3">
+      <div class="w-9 h-9 rounded-xl bg-emerald-500/15 flex items-center justify-center"><i class="fa-solid fa-sparkles text-emerald-400 text-sm"></i></div>
+      <h3 class="font-display font-semibold text-base">Today's insight</h3>
+    </div>
+    <p class="text-sm text-ink-400 leading-relaxed" x-text="insightMessage()"></p>
+    <button @click="showInsights=false" class="tap w-full mt-5 bg-zinc-800 hover:bg-zinc-700 rounded-2xl py-3 text-sm font-semibold">Got it</button>
+  </div>
+</div>
+
+<!-- ============ PROFILE / SETTINGS MODAL ============ -->
+<div x-show="showProfile" x-cloak x-transition.opacity class="fixed inset-0 z-50 flex items-end lg:items-center justify-center bg-black/60 backdrop-blur-sm" @click.self="showProfile=false">
+  <div x-show="showProfile" x-transition:enter="transition ease-out duration-200" x-transition:enter-start="opacity-0 translate-y-6"
+    x-transition:enter-end="opacity-100 translate-y-0" class="w-full lg:max-w-sm bg-ink-900 border border-ink-800 rounded-t-3xl lg:rounded-3xl p-5 pb-8 lg:pb-5 safe-b max-h-[85vh] overflow-y-auto">
+    <div class="w-10 h-1 bg-ink-700 rounded-full mx-auto mb-4 lg:hidden"></div>
+    <div class="flex items-center gap-3 mb-5">
+      <div class="w-11 h-11 rounded-full bg-gradient-to-br from-orange-500 to-red-500 flex items-center justify-center"><i class="fa-solid fa-user text-white text-sm"></i></div>
+      <div>
+        <p class="font-semibold text-sm">Your data</p>
+        <p class="text-xs text-ink-500" x-text="`${daysTracked()} days logged · stored on this device`"></p>
+      </div>
+    </div>
+
+    <div class="bg-violet-500/10 border border-dashed border-violet-500/30 rounded-2xl p-3.5 mb-4">
+      <div class="flex items-center gap-2 mb-1">
+        <i class="fa-solid fa-flask text-violet-400 text-xs"></i>
+        <p class="text-xs font-semibold text-violet-300">Testing: simulate time</p>
+      </div>
+      <p class="text-[11px] text-ink-500 leading-relaxed mb-3">Fast-forward the app's clock to test streaks, penalties and the calendar without waiting for real days to pass.</p>
+      <div class="flex items-center justify-between bg-ink-900/70 border border-ink-800 rounded-xl px-3 py-2 mb-2.5">
+        <span class="text-[11px] text-ink-500">Simulated today</span>
+        <span class="text-xs font-semibold font-display" x-text="now().toDateString()"></span>
+      </div>
+      <div class="grid grid-cols-3 gap-1.5">
+        <button @click="advanceDay(1)" class="tap bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 rounded-xl py-2 text-xs font-semibold">+1 Day</button>
+        <button @click="advanceDay(7)" class="tap bg-violet-500/20 hover:bg-violet-500/30 text-violet-200 rounded-xl py-2 text-xs font-semibold">+7 Days</button>
+        <button @click="resetSimDay()" class="tap bg-ink-800 hover:bg-ink-700 text-ink-300 rounded-xl py-2 text-xs font-semibold">Reset</button>
+      </div>
+    </div>
+
+    <button @click="resetData()" class="tap w-full flex items-center justify-center gap-2 bg-red-500/10 border border-red-500/30 text-red-400 rounded-2xl py-3 text-sm font-semibold">
+      <i class="fa-solid fa-trash-can text-xs"></i> Clear all data
+    </button>
+    <button @click="showProfile=false" class="tap w-full mt-2 bg-zinc-800 hover:bg-zinc-700 rounded-2xl py-3 text-sm font-semibold">Close</button>
+  </div>
+</div>
+
+<script>
+function app() {
+  return {
+    data: { tasks: [], logs: {}, simDayOffset: 0 },
+    selectedDate: new Date(),
+    newTaskTitle: '', newTaskDesc: '', newTaskDuration: '', newTaskCategory: 'general',
+    addingSubtaskFor: null, newSubtaskTitle: '',
+    showAddTask: false, showMoreStats: false, showInsights: false, showProfile: false,
+    activeTab: 'home',
+    radarChartInstance: null,
+
+    navItems: [
+      { id: 'home', icon: 'fa-solid fa-house', label: 'Home' },
+      { id: 'section-tasks', icon: 'fa-solid fa-list-check', label: 'Tasks' },
+      { id: 'section-stats', icon: 'fa-solid fa-chart-simple', label: 'Stats' },
+      { id: 'section-calendar', icon: 'fa-solid fa-calendar-days', label: 'Calendar' },
+      { id: 'profile', icon: 'fa-solid fa-user', label: 'Profile' },
+    ],
+
+    moods: [
+      { key: 'great', emoji: '🤩', color: '#10b981' },
+      { key: 'good', emoji: '🙂', color: '#34d399' },
+      { key: 'okay', emoji: '😐', color: '#a1a1aa' },
+      { key: 'bad', emoji: '🙁', color: '#f97316' },
+      { key: 'awful', emoji: '😣', color: '#ef4444' },
+    ],
+
+    categories: [
+      { key: 'general', label: 'General', color: '#a1a1aa', icon: 'fa-solid fa-circle-dot' },
+      { key: 'health', label: 'Health', color: '#10b981', icon: 'fa-solid fa-heart-pulse' },
+      { key: 'lifestyle', label: 'Lifestyle', color: '#f97316', icon: 'fa-solid fa-leaf' },
+      { key: 'finance', label: 'Finance', color: '#f59e0b', icon: 'fa-solid fa-sack-dollar' },
+      { key: 'work', label: 'Work', color: '#38bdf8', icon: 'fa-solid fa-briefcase' },
+      { key: 'learning', label: 'Learning', color: '#a78bfa', icon: 'fa-solid fa-book' },
+      { key: 'mindfulness', label: 'Mind', color: '#f472b6', icon: 'fa-solid fa-spa' },
+    ],
+
+    contentApps: [
+      { key: 'youtube', label: 'YouTube', icon: 'fa-brands fa-youtube', color: '#ef4444' },
+      { key: 'tiktok', label: 'TikTok', icon: 'fa-brands fa-tiktok', color: '#e4e4e7' },
+      { key: 'instagram', label: 'Instagram', icon: 'fa-brands fa-instagram', color: '#f97316' },
+    ],
+
+    get radarCategories() { return this.categories.filter(c => c.key !== 'general'); },
+
+    init() {
+      try {
+        const saved = JSON.parse(localStorage.getItem('reset_app_v2'));
+        if (saved && saved.tasks && saved.logs) this.data = saved;
+      } catch (e) { /* ignore corrupt data */ }
+      if (typeof this.data.simDayOffset !== 'number') this.data.simDayOffset = 0;
+      this.data.tasks.forEach(t => {
+        if (!t.createdAt) t.createdAt = '2000-01-01';
+        if (!t.subtasks) t.subtasks = [];
+        if (t.expanded === undefined) t.expanded = true;
+        if (!t.category) t.category = 'general';
+      });
+      Object.values(this.data.logs).forEach(l => {
+        if (!l.completedSubtasks) l.completedSubtasks = [];
+        if (!l.skippedTasks) l.skippedTasks = [];
+        if (!l.skippedSubtasks) l.skippedSubtasks = [];
+      });
+      this.selectedDate = this.now();
+      this.save();
+      
+      // Initialize Chart after DOM is ready
+      this.$nextTick(() => {
+         this.initRadarChart();
+      });
+    },
+
+    save() { 
+       localStorage.setItem('reset_app_v2', JSON.stringify(this.data)); 
+       // Update chart if it exists
+       if(this.radarChartInstance) this.updateRadarChart();
+    },
+
+    // ---------- Radar Chart Logic ----------
+    initRadarChart() {
+       const ctx = document.getElementById('radarChart');
+       if(!ctx) return;
+       
+       Chart.defaults.color = '#71717a';
+       Chart.defaults.borderColor = '#27272a';
+       
+       this.radarChartInstance = new Chart(ctx, {
+          type: 'radar',
+          data: {
+             labels: this.radarCategories.map(c => c.label),
+             datasets: [{
+                label: 'Completion %',
+                data: this.radarCategories.map(c => this.categoryRate(c.key)),
+                backgroundColor: 'rgba(249, 115, 22, 0.2)',
+                borderColor: '#f97316',
+                pointBackgroundColor: this.radarCategories.map(c => c.color),
+                pointBorderColor: '#09090b',
+                pointHoverBackgroundColor: '#fff',
+                pointHoverBorderColor: '#f97316'
+             }]
+          },
+          options: {
+             responsive: true,
+             maintainAspectRatio: true,
+             scales: {
+                r: {
+                   angleLines: { color: '#27272a' },
+                   grid: { color: '#27272a' },
+                   pointLabels: {
+                      font: { size: 11, family: "'Space Grotesk', sans-serif", weight: '600' },
+                      color: '#e4e4e7'
+                   },
+                   ticks: { display: false, backdropColor: 'transparent' },
+                   suggestedMin: 0,
+                   suggestedMax: 100
+                }
+             },
+             plugins: {
+                legend: {
+                   position: 'bottom',
+                   labels: {
+                      boxWidth: 10,
+                      usePointStyle: true,
+                      pointStyle: 'circle',
+                      padding: 15,
+                      font: { size: 11 }
+                   }
+                }
+             }
+          }
+       });
+    },
+    
+    updateRadarChart() {
+       if(!this.radarChartInstance) return;
+       this.radarChartInstance.data.datasets[0].data = this.radarCategories.map(c => this.categoryRate(c.key));
+       this.radarChartInstance.update();
+    },
+
+    // ---------- simulated clock ----------
+    now() {
+      const d = new Date();
+      d.setDate(d.getDate() + (this.data.simDayOffset || 0));
+      return d;
+    },
+    advanceDay(n) { this.data.simDayOffset = (this.data.simDayOffset || 0) + n; this.selectedDate = this.now(); this.save(); },
+    resetSimDay() { this.data.simDayOffset = 0; this.selectedDate = this.now(); this.save(); },
+
+    // ---------- date helpers ----------
+    pad(n) { return n < 10 ? '0' + n : '' + n; },
+    fmtDate(d) { return `${d.getFullYear()}-${this.pad(d.getMonth()+1)}-${this.pad(d.getDate())}`; },
+    todayStr() { return this.fmtDate(this.now()); },
+    selectedStr() { return this.fmtDate(this.selectedDate); },
+    isToday() { return this.selectedStr() === this.todayStr(); },
+    shiftDate(delta) { const d = new Date(this.selectedDate); d.setDate(d.getDate()+delta); this.selectedDate = d; },
+    goToday() { this.selectedDate = this.now(); },
+    monthLabel() { return this.selectedDate.toLocaleDateString('en-US', { month: 'short' }); },
+    dayLabel() { return this.pad(this.selectedDate.getDate()); },
+
+    // ---------- log helpers ----------
+    ensureLog(ds) {
+      if (!this.data.logs[ds]) {
+        this.data.logs[ds] = { mood: null, notes: '', completedTasks: [], skippedTasks: [], completedSubtasks: [], skippedSubtasks: [], contentApp: null };
+      }
+      if (!this.data.logs[ds].completedSubtasks) this.data.logs[ds].completedSubtasks = [];
+      if (!this.data.logs[ds].skippedTasks) this.data.logs[ds].skippedTasks = [];
+      if (!this.data.logs[ds].skippedSubtasks) this.data.logs[ds].skippedSubtasks = [];
+      return this.data.logs[ds];
+    },
+    currentLog() { return this.ensureLog(this.selectedStr()); },
+    logFor(ds) { return this.data.logs[ds] || null; },
+
+    setMood(key) { const l = this.currentLog(); l.mood = (l.mood === key ? null : key); this.save(); },
+    moodEmoji(key) { const m = this.moods.find(x => x.key === key); return m ? m.emoji : ''; },
+    setNotes(val) { this.currentLog().notes = val; this.save(); },
+    setContentApp(key) { const l = this.currentLog(); l.contentApp = (l.contentApp === key ? null : key); this.save(); },
+
+    getCategory(key) { return this.categories.find(c => c.key === key) || this.categories[0]; },
+
+    // ---------- tasks & subtasks ----------
+    addTask() {
+      const title = this.newTaskTitle.trim();
+      if (!title) return;
+      this.data.tasks.push({
+        id: Date.now().toString(36) + Math.random().toString(36).slice(2,7),
+        title, desc: this.newTaskDesc.trim(), duration: this.newTaskDuration.trim(),
+        category: this.newTaskCategory || 'general', subtasks: [], expanded: true,
+        createdAt: this.todayStr()
+      });
+      this.newTaskTitle = ''; this.newTaskDesc = ''; this.newTaskDuration = ''; this.newTaskCategory = 'general';
+      this.showAddTask = false;
+      this.save();
+    },
+    deleteTask(id) {
+      const task = this.data.tasks.find(t => t.id === id);
+      const subIds = task ? task.subtasks.map(s => s.id) : [];
+      this.data.tasks = this.data.tasks.filter(t => t.id !== id);
+      Object.values(this.data.logs).forEach(l => {
+        l.completedTasks = l.completedTasks.filter(x => x !== id);
+        l.skippedTasks = (l.skippedTasks || []).filter(x => x !== id);
+        if (l.completedSubtasks) l.completedSubtasks = l.completedSubtasks.filter(x => !subIds.includes(x));
+        if (l.skippedSubtasks) l.skippedSubtasks = l.skippedSubtasks.filter(x => !subIds.includes(x));
+      });
+      this.save();
+    },
+    toggleExpand(task) { task.expanded = task.expanded === false ? true : false; this.save(); },
+
+    startAddSubtask(taskId) { this.addingSubtaskFor = taskId; this.newSubtaskTitle = ''; },
+    confirmAddSubtask(task) {
+      const title = this.newSubtaskTitle.trim();
+      if (!title) return;
+      task.subtasks.push({ id: Date.now().toString(36) + Math.random().toString(36).slice(2,7), title });
+      this.newSubtaskTitle = ''; this.addingSubtaskFor = null; task.expanded = true;
+      this.save();
+    },
+    deleteSubtask(task, subId) {
+      task.subtasks = task.subtasks.filter(s => s.id !== subId);
+      Object.values(this.data.logs).forEach(l => { 
+        if (l.completedSubtasks) l.completedSubtasks = l.completedSubtasks.filter(x => x !== subId);
+        if (l.skippedSubtasks) l.skippedSubtasks = l.skippedSubtasks.filter(x => x !== subId);
+      });
+      this.save();
+    },
+    
+    isSubtaskDone(subId) {
+       const l = this.currentLog();
+       if (!l) return false;
+       return (l.completedSubtasks || []).includes(subId) || (l.skippedSubtasks || []).includes(subId);
+    },
+    toggleSubtask(subId) {
+      const l = this.currentLog();
+      if (this.isSubtaskDone(subId)) {
+         l.completedSubtasks = l.completedSubtasks.filter(x => x !== subId);
+         l.skippedSubtasks = l.skippedSubtasks.filter(x => x !== subId);
+      } else {
+         l.completedSubtasks = [...l.completedSubtasks, subId];
+      }
+      this.save();
+    },
+    
+    isTaskDone(task) {
+      if (task.subtasks && task.subtasks.length) {
+         return task.subtasks.every(s => this.isSubtaskDone(s.id));
+      }
+      const l = this.currentLog();
+      return l.completedTasks.includes(task.id) || l.skippedTasks.includes(task.id);
+    },
+    isTaskSkipped(task) {
+      const l = this.currentLog();
+      if (task.subtasks && task.subtasks.length) {
+         return task.subtasks.every(s => (l.skippedSubtasks || []).includes(s.id));
+      }
+      return (l.skippedTasks || []).includes(task.id);
+    },
+    isTaskCompleted(task) {
+      const l = this.currentLog();
+      if (task.subtasks && task.subtasks.length) {
+         return task.subtasks.every(s => (l.completedSubtasks || []).includes(s.id));
+      }
+      return (l.completedTasks || []).includes(task.id);
+    },
+    
+    toggleTaskDone(task) {
+      const l = this.currentLog();
+      if (task.subtasks && task.subtasks.length) {
+         const allDone = task.subtasks.every(s => l.completedSubtasks.includes(s.id));
+         if (allDone) {
+            task.subtasks.forEach(s => {
+               l.completedSubtasks = l.completedSubtasks.filter(id => id !== s.id);
+            });
+         } else {
+            task.subtasks.forEach(s => {
+               if (!l.completedSubtasks.includes(s.id) && !l.skippedSubtasks.includes(s.id)) {
+                  l.completedSubtasks.push(s.id);
+               } else if (l.skippedSubtasks.includes(s.id)) {
+                  l.skippedSubtasks = l.skippedSubtasks.filter(id => id !== s.id);
+                  l.completedSubtasks.push(s.id);
+               }
+            });
+         }
+      } else {
+         l.skippedTasks = l.skippedTasks.filter(id => id !== task.id);
+         l.completedTasks = l.completedTasks.includes(task.id) ? l.completedTasks.filter(id => id !== task.id) : [...l.completedTasks, task.id];
+      }
+      this.save();
+    },
+    
+    toggleTaskSkipped(task) {
+      const l = this.currentLog();
+      if (task.subtasks && task.subtasks.length) {
+         const allSkipped = task.subtasks.every(s => l.skippedSubtasks.includes(s.id));
+         if (allSkipped) {
+            task.subtasks.forEach(s => {
+               l.skippedSubtasks = l.skippedSubtasks.filter(id => id !== s.id);
+            });
+         } else {
+            task.subtasks.forEach(s => {
+               if (!l.skippedSubtasks.includes(s.id) && !l.completedSubtasks.includes(s.id)) {
+                  l.skippedSubtasks.push(s.id);
+               } else if (l.completedSubtasks.includes(s.id)) {
+                  l.completedSubtasks = l.completedSubtasks.filter(id => id !== s.id);
+                  l.skippedSubtasks.push(s.id);
+               }
+            });
+         }
+      } else {
+         l.completedTasks = l.completedTasks.filter(id => id !== task.id);
+         l.skippedTasks = l.skippedTasks.includes(task.id) ? l.skippedTasks.filter(id => id !== task.id) : [...l.skippedTasks, task.id];
+      }
+      this.save();
+    },
+
+    subtaskProgress(task) {
+      if (!task.subtasks || !task.subtasks.length) return { done: 0, total: 0, pct: 0 };
+      const l = this.currentLog();
+      if (!l.completedSubtasks) l.completedSubtasks = [];
+      if (!l.skippedSubtasks) l.skippedSubtasks = [];
+      const done = task.subtasks.filter(s => l.completedSubtasks.includes(s.id) || l.skippedSubtasks.includes(s.id)).length;
+      const total = task.subtasks.length;
+      return { done, total, pct: total ? Math.round((done / total) * 100) : 0 };
+    },
+
+    // ---------- item counting ----------
+    itemsForTask(task) { return (task.subtasks && task.subtasks.length) ? task.subtasks.length : 1; },
+    doneItemsForTask(task, log) {
+      if (!log) return 0;
+      if (!log.skippedTasks) log.skippedTasks = [];
+      if (!log.skippedSubtasks) log.skippedSubtasks = [];
+      
+      if (task.subtasks && task.subtasks.length) {
+         return task.subtasks.filter(s => log.completedSubtasks.includes(s.id) || log.skippedSubtasks.includes(s.id)).length;
+      }
+      return (log.completedTasks.includes(task.id) || log.skippedTasks.includes(task.id)) ? 1 : 0;
+    },
+    doneItemsToday() { const l = this.currentLog(); return this.data.tasks.reduce((sum,t) => sum + this.doneItemsForTask(t,l), 0); },
+    totalItemsToday() { return this.data.tasks.reduce((sum,t) => sum + this.itemsForTask(t), 0); },
+
+    // ---------- tasks that existed as of a given date (so history stays accurate) ----------
+    tasksActiveOn(ds) { return this.data.tasks.filter(t => !t.createdAt || t.createdAt <= ds); },
+
+    // ---------- derived stats ----------
+    ratioForDate(ds, filterFn) {
+      const log = this.logFor(ds);
+      let tasks = this.tasksActiveOn(ds);
+      if (filterFn) tasks = tasks.filter(filterFn);
+      let total = 0, done = 0;
+      tasks.forEach(t => {
+        total += this.itemsForTask(t);
+        done += log ? this.doneItemsForTask(t, log) : 0;
+      });
+      return total ? done / total : 0;
+    },
+    earliestTaskDate() {
+      const dates = this.data.tasks.map(t => t.createdAt).filter(Boolean);
+      return dates.length ? dates.sort()[0] : this.todayStr();
+    },
+    totalPenalty() {
+      const start = new Date(this.earliestTaskDate() + 'T00:00:00');
+      const today = this.now(); today.setHours(0,0,0,0);
+      let penalty = 0, guard = 0;
+      let d = new Date(start);
+      while (d < today && guard < 400) {
+        const ds = this.fmtDate(d);
+        const tasks = this.tasksActiveOn(ds);
+        const log = this.logFor(ds);
+        const doneSubs = log && log.completedSubtasks ? log.completedSubtasks : [];
+        const skippedSubs = log && log.skippedSubtasks ? log.skippedSubtasks : [];
+        const doneTasks = log ? log.completedTasks : [];
+        const skippedTasks = log && log.skippedTasks ? log.skippedTasks : [];
+        tasks.forEach(t => {
+          const total = this.itemsForTask(t);
+          const done = (t.subtasks && t.subtasks.length) 
+             ? t.subtasks.filter(s => doneSubs.includes(s.id) || skippedSubs.includes(s.id)).length 
+             : ((doneTasks.includes(t.id) || skippedTasks.includes(t.id)) ? 1 : 0);
+          penalty += (total - done) * 5;
+        });
+        d.setDate(d.getDate() + 1);
+        guard++;
+      }
+      return penalty;
+    },
+    xp() {
+      let earned = 0;
+      Object.values(this.data.logs).forEach(l => {
+        if (!l.completedSubtasks) l.completedSubtasks = [];
+        if (!l.skippedSubtasks) l.skippedSubtasks = [];
+        if (!l.skippedTasks) l.skippedTasks = [];
+        this.data.tasks.forEach(t => { earned += this.doneItemsForTask(t, l); });
+      });
+      earned = earned * 10;
+      return Math.max(0, earned - this.totalPenalty());
+    },
+    streak() {
+      if (this.data.tasks.length === 0) return 0;
+      let streak = 0;
+      let d = this.now();
+      if (this.ratioForDate(this.fmtDate(d)) !== 1) d.setDate(d.getDate() - 1);
+      while (this.tasksActiveOn(this.fmtDate(d)).length && this.ratioForDate(this.fmtDate(d)) === 1) {
+        streak++;
+        d.setDate(d.getDate() - 1);
+      }
+      return streak;
+    },
+    bestStreak() {
+      if (this.data.tasks.length === 0) return 0;
+      const dates = Object.keys(this.data.logs).filter(ds => this.tasksActiveOn(ds).length && this.ratioForDate(ds) === 1).sort();
+      if (dates.length === 0) return 0;
+      let best = 1, cur = 1;
+      for (let i = 1; i < dates.length; i++) {
+        const prev = new Date(dates[i-1]); const now = new Date(dates[i]);
+        const diff = Math.round((now - prev) / 86400000);
+        cur = diff === 1 ? cur + 1 : 1;
+        if (cur > best) best = cur;
+      }
+      return Math.max(best, this.streak());
+    },
+    totalCompleted() {
+      let total = 0;
+      Object.values(this.data.logs).forEach(l => {
+        if (!l.completedSubtasks) l.completedSubtasks = [];
+        if (!l.skippedSubtasks) l.skippedSubtasks = [];
+        if (!l.skippedTasks) l.skippedTasks = [];
+        this.data.tasks.forEach(t => { total += this.doneItemsForTask(t, l); });
+      });
+      return total;
+    },
+    daysTracked() {
+      return Object.values(this.data.logs).filter(l => l.mood || l.notes || l.completedTasks.length || (l.completedSubtasks && l.completedSubtasks.length) || (l.skippedTasks && l.skippedTasks.length) || (l.skippedSubtasks && l.skippedSubtasks.length) || l.contentApp).length;
+    },
+    consistencyScore() {
+      let sum = 0, count = 0;
+      const d = this.now();
+      for (let i = 0; i < 14; i++) {
+        const ds = this.fmtDate(d);
+        if (this.tasksActiveOn(ds).length) { sum += this.ratioForDate(ds); count++; }
+        d.setDate(d.getDate() - 1);
+      }
+      return count ? Math.round((sum / count) * 100) : 0;
+    },
+    consistency30() {
+      let sum = 0, count = 0;
+      const d = this.now();
+      for (let i = 0; i < 30; i++) {
+        const ds = this.fmtDate(d);
+        if (this.tasksActiveOn(ds).length) { sum += this.ratioForDate(ds); count++; }
+        d.setDate(d.getDate() - 1);
+      }
+      return count ? Math.round((sum / count) * 100) : 0;
+    },
+    calendarCells() {
+      const cells = [];
+      const d = this.now();
+      d.setDate(d.getDate() - 29);
+      const todayDs = this.todayStr();
+      const startTrackingDate = this.earliestTaskDate(); // Don't penalize before this date
+      
+      for (let i = 0; i < 30; i++) {
+        const ds = this.fmtDate(d);
+        const active = this.tasksActiveOn(ds);
+        const ratio = this.ratioForDate(ds);
+        const pct = Math.round(ratio * 100);
+        
+        let classes = 'bg-ink-850 border border-ink-800'; // Default empty state
+        
+        // If we have tasks active on this day, calculate status
+        if (active.length > 0) {
+          if (ratio === 1) classes = 'bg-emerald-500';
+          else if (ratio >= 0.5) classes = 'bg-emerald-500/40';
+          else if (ratio > 0) classes = 'bg-orange-500/50';
+          else {
+             // Missed day logic: Only RED if it's AFTER we started tracking AND before today
+             if (ds >= startTrackingDate && ds < todayDs) {
+                classes = 'bg-red-500/40 border border-red-500/50';
+             } else {
+                // Future or Pre-tracking: Neutral dashed
+                classes = 'bg-ink-850 border border-dashed border-ink-700';
+             }
+          }
+        } else {
+           // No tasks existed on this day. 
+           // If it's before tracking started, keep it neutral dark (empty).
+           // If it's after tracking started but no tasks specifically today (rare edge case), maybe neutral.
+           classes = 'bg-ink-850/50 border border-ink-800/50';
+        }
+
+        if (ds === todayDs) classes += ' ring-2 ring-orange-400 ring-offset-2 ring-offset-ink-900';
+        cells.push({ date: ds, pct, classes });
+        d.setDate(d.getDate() + 1);
+      }
+      return cells;
+    },
+
+    // ---------- category balance radar (rate-based so heavy categories don't dominate) ----------
+    categoryRate(catKey) {
+      let sum = 0, count = 0;
+      const d = this.now();
+      for (let i = 0; i < 14; i++) {
+        const ds = this.fmtDate(d);
+        const hasTasks = this.tasksActiveOn(ds).some(t => t.category === catKey);
+        if (hasTasks) { sum += this.ratioForDate(ds, t => t.category === catKey); count++; }
+        d.setDate(d.getDate() - 1);
+      }
+      return count ? Math.round((sum / count) * 100) : 0;
+    },
+    radarHasData() { return this.radarCategories.some(c => this.data.tasks.some(t => t.category === c.key)); },
+
+    insightMessage() {
+      const s = this.streak();
+      const cs = this.consistencyScore();
+      const pen = this.totalPenalty();
+      if (this.data.tasks.length === 0) return "Add a task to start tracking your day — even one small habit is enough to begin your streak.";
+      let msg;
+      if (s === 0) msg = "No active streak yet. Complete every task today to light the fire again.";
+      else if (cs >= 80) msg = `Strong work — ${cs}% consistency over the last two weeks and a ${s}-day streak. Keep the rhythm going.`;
+      else if (cs >= 50) msg = `You're at ${cs}% consistency with a ${s}-day streak. A couple more complete days will push your score up fast.`;
+      else msg = `Your streak is ${s} day${s===1?'':'s'}, but consistency sits at ${cs}%. Try trimming your task list so it's easier to finish every day.`;
+      const active = this.radarCategories.filter(c => this.data.tasks.some(t => t.category === c.key));
+      if (active.length) {
+        const weakest = active.reduce((a,b) => this.categoryRate(a.key) <= this.categoryRate(b.key) ? a : b);
+        const rate = this.categoryRate(weakest.key);
+        if (rate < 60) msg += ` Your ${weakest.label} tasks are lagging at ${rate}% — that's the easiest place to gain ground.`;
+      }
+      if (pen > 0) msg += ` You've lost ${pen} XP to missed tasks so far — staying consistent will earn it back quickly.`;
+      return msg;
+    },
+
+    navClick(id) {
+      this.activeTab = id;
+      if (id === 'profile') { this.showProfile = true; return; }
+      if (id === 'home') { window.scrollTo({ top: 0, behavior: 'smooth' }); return; }
+      const el = document.getElementById(id);
+      if (el) el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    },
+
+    resetData() {
+      if (confirm('This will permanently delete all tasks, logs and notes stored on this device. Continue?')) {
+        this.data = { tasks: [], logs: {}, simDayOffset: 0 };
+        this.save();
+        this.selectedDate = this.now();
+        this.showProfile = false;
+      }
+    },
+  }
+}
+</script>
+</body>
+</html>
